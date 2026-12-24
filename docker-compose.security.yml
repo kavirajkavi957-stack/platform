@@ -1,0 +1,5 @@
+services:
+  user-service:
+    build: ../user-service
+    ports:
+      - "8084:8084"
