@@ -61,7 +61,7 @@ Each service owns its own data. No service reads another service's tables.
 
 ## Run it
 
-**Prerequisites:** Docker Desktop, JDK 21, Maven.
+**Prerequisites:** Docker Desktop, JDK 21, Maven. Before the first start, create your secrets file: `Copy-Item .env.example .env`, then replace the `change-me` values with your own random strings.
 
 Clone the repositories **next to each other** (the compose file builds from `../<service>`):
 
@@ -82,7 +82,7 @@ docker compose ps
 
 Wait about 90 seconds, then open http://localhost:8761. The three registered services (`product-service`, `order-service`, `notification-service`) should be **UP**. `user-service` does not register with Eureka because clients call it directly.
 
-`.env` tells Compose to read three files: `docker-compose.yml` (core), `docker-compose.monitoring.yml` (Prometheus and Grafana) and `docker-compose.security.yml` (user-service).
+`.env` (never committed) holds the secrets and tells Compose to read three files: `docker-compose.yml` (core), `docker-compose.monitoring.yml` (Prometheus and Grafana) and `docker-compose.security.yml` (user-service).
 
 Stop everything with `docker compose down` (add `-v` to also wipe the databases).
 
@@ -135,7 +135,7 @@ Unit tests use JUnit 5 and Mockito. Repository tests run the real SQL against an
 
 ## Known limitations (what I would do next)
 
-- Secrets (database password, JWT signing secret) are in properties and compose files. They belong in a secrets manager.
+- The database password, JWT signing secret and Grafana password come from an untracked `.env` file, but a real deployment should use a secrets manager. The demo login users (`admin`, `user`) and the local-development defaults in each `application.properties` are still hard-coded.
 - The JWT uses one shared secret. A production setup would use an identity provider such as Keycloak with public/private keys.
 - Event messages are plain text (`orderId,productId,quantity`) and the stock consumer is not idempotent, so a redelivered event would reduce stock twice.
 - No payment step yet. A Saga with `payment-service` would make orders move to PAID or FAILED.
