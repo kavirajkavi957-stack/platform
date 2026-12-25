@@ -24,6 +24,10 @@ flowchart LR
     order -->|order-created event| kafka[[Kafka]]
     kafka -->|reduce stock| product
     kafka -->|create notification| notification[notification-service :8083]
+    kafka -->|order-created| payment[payment-service :8085]
+    payment -->|payment-completed or payment-failed| kafka
+    kafka -->|payment result| order
+    kafka -->|release stock after a failed payment| product
 
     prometheus[Prometheus :9090] -->|scrapes /actuator/prometheus| order
     prometheus --> product
@@ -40,6 +44,7 @@ flowchart LR
 | `order-service` | 8082 | Creates orders. Calls product-service through a **circuit breaker**, stores orders in its own database, publishes `order-created` |
 | `notification-service` | 8083 | Consumes `order-created` and records a notification |
 | `user-service` | 8084 | Login endpoint that issues signed **JWT** tokens |
+| `payment-service` | 8085 | Simulated payment (Strategy pattern, limit 100,000). Consumes `order-created`, publishes `payment-completed` or `payment-failed` |
 | MySQL | 3306 | Two databases: `shop` (products) and `orders_db` (orders) |
 | Kafka | 9092 | Topic `order-created` |
 | Prometheus / Grafana | 9090 / 3000 | Metrics and dashboards |
@@ -59,6 +64,19 @@ Java 21, Spring Boot 4, Spring JDBC (`JdbcTemplate`), Spring Cloud (Eureka, Resi
 
 Each service owns its own data. No service reads another service's tables.
 
+## Payment Saga
+
+Orders are saved as `PENDING` and finish asynchronously. Each service owns one local step and reacts to events, with no central coordinator (a choreography-based Saga):
+
+| Step | Service | Event in, event out |
+|---|---|---|
+| Reserve stock | `product-service` | `order-created` in |
+| Pay | `payment-service` | `order-created` in, `payment-completed` or `payment-failed` out |
+| Finish the order | `order-service` | `payment-completed` sets `PAID`, `payment-failed` sets `PAYMENT_FAILED` |
+| Undo (compensation) | `product-service` | `payment-failed` in, stock is added back |
+| Report | `notification-service` | `payment-completed` or `payment-failed` in |
+
+The order status update only applies to `PENDING` orders, so a repeated event changes nothing. The payment rule is a `PaymentStrategy`: any amount up to 100,000 is approved, so one laptop (55,000) is paid and two laptops (110,000) fail, which is easy to demonstrate.
 ## Run it
 
 **Prerequisites:** Docker Desktop, JDK 21, Maven. Before the first start, create your secrets file: `Copy-Item .env.example .env`, then replace the `change-me` values with your own random strings.
@@ -68,7 +86,7 @@ Clone the repositories **next to each other** (the compose file builds from `../
 ```
 dev/
   platform/  eureka-server/  product-service/  order-service/
-  notification-service/  user-service/
+  notification-service/  user-service/  payment-service/
 ```
 
 Then:
@@ -138,6 +156,6 @@ Unit tests use JUnit 5 and Mockito. Repository tests run the real SQL against an
 - The database password, JWT signing secret and Grafana password come from an untracked `.env` file, but a real deployment should use a secrets manager. The demo login users (`admin`, `user`) and the local-development defaults in each `application.properties` are still hard-coded.
 - The JWT uses one shared secret. A production setup would use an identity provider such as Keycloak with public/private keys.
 - Event messages are plain text (`orderId,productId,quantity`) and the stock consumer is not idempotent, so a redelivered event would reduce stock twice.
-- No payment step yet. A Saga with `payment-service` would make orders move to PAID or FAILED.
+- The payment is simulated. Stock reduction and payment run in parallel, so a failed payment could in theory be compensated before the stock was reserved. A `stock-reserved` event would remove that race. The stock restore itself is not idempotent.
 - Logs are not centralised (no Loki) and there is no distributed tracing.
 - Demo passwords are for local use only.
