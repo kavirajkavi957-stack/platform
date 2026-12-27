@@ -1,10 +1,42 @@
 services:
+  tempo:
+    image: grafana/tempo:2.8.1
+    command: ["-config.file=/etc/tempo.yml"]
+    volumes:
+      - ./tempo/tempo.yml:/etc/tempo.yml:ro
+
+  order-service:
+    environment: &tracing
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://tempo:4318/v1/traces
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
+      SPRING_KAFKA_TEMPLATE_OBSERVATIONENABLED: "true"
+      SPRING_KAFKA_LISTENER_OBSERVATIONENABLED: "true"
+  product-service:
+    environment: *tracing
+  payment-service:
+    environment: *tracing
+  notification-service:
+    environment: *tracing
   prometheus:
     image: prom/prometheus:latest
     ports:
       - "9090:9090"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  loki:
+    image: grafana/loki:3.5.0
+    ports:
+      - "3100:3100"
+
+  alloy:
+    image: grafana/alloy:v1.9.0
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
 
   grafana:
     image: grafana/grafana:latest
@@ -19,6 +51,7 @@ services:
       - grafana-data:/var/lib/grafana
     depends_on:
       - prometheus
+      - loki
 
 volumes:
   grafana-data:
