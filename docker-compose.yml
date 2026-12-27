@@ -72,6 +72,7 @@ services:
         condition: service_started
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/orders_db?allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: ${ORDER_POOL_SIZE:-10}
       APP_JWT_SECRET: ${JWT_SECRET}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
