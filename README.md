@@ -37,10 +37,11 @@ Grafana: http://localhost:3000 | Eureka: http://localhost:8761
 ![Trace of an order](docs/trace.png)
 
 ## Test results
-- Coverage: payment-service 94%, notification-service 93% (instructions)
+- Instruction coverage: product 97%, payment 94%, notification 93%, user 84%, order 80%
 - k6, 20 virtual users, local Docker: about 115-125 requests/sec in repeat runs, no failed requests
 - DB pool 10 vs 20: no consistent difference after reversing run order
 
 ## Known limitations
 - The REST product lookup does not yet appear as a linked span in traces
 - Local development setup only
+- user-service uses hardcoded demo users; not for production
