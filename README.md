@@ -45,3 +45,12 @@ Grafana: http://localhost:3000 | Eureka: http://localhost:8761
 - The REST product lookup does not yet appear as a linked span in traces
 - Local development setup only
 - user-service uses hardcoded demo users; not for production
+
+## Repositories
+- [eureka-server](https://github.com/kavirajkavi957-stack/eureka-server)
+- [user-service](https://github.com/kavirajkavi957-stack/user-service)
+- [product-service](https://github.com/kavirajkavi957-stack/product-service)
+- [order-service](https://github.com/kavirajkavi957-stack/order-service)
+- [payment-service](https://github.com/kavirajkavi957-stack/payment-service)
+- [notification-service](https://github.com/kavirajkavi957-stack/notification-service)
+
