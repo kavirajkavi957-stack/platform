@@ -54,3 +54,17 @@ Grafana: http://localhost:3000 | Eureka: http://localhost:8761
 - [payment-service](https://github.com/kavirajkavi957-stack/payment-service)
 - [notification-service](https://github.com/kavirajkavi957-stack/notification-service)
 
+
+## Payment Saga
+
+Orders are saved as `PENDING` and finish asynchronously. Each service owns one local step and reacts to events, with no central coordinator (a choreography-based Saga):
+
+| Step | Service | Event in, event out |
+|---|---|---|
+| Reserve stock | `product-service` | `order-created` in |
+| Pay | `payment-service` | `order-created` in, `payment-completed` or `payment-failed` out |
+| Finish the order | `order-service` | `payment-completed` sets `PAID`, `payment-failed` sets `PAYMENT_FAILED` |
+| Undo (compensation) | `product-service` | `payment-failed` in, stock is added back |
+| Report | `notification-service` | `payment-completed` or `payment-failed` in |
+
+The order status update only applies to `PENDING` orders, so a repeated event changes nothing. The payment rule is a `PaymentStrategy`: any amount up to 100,000 is approved, so one laptop (55,000) is paid and two laptops (110,000) fail, which is easy to demonstrate.
