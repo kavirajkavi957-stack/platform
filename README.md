@@ -44,6 +44,7 @@ Grafana: http://localhost:3000 | Eureka: http://localhost:8761
 ## Known limitations
 - The REST product lookup does not yet appear as a linked span in traces
 - Local development setup only
+- Payment is simulated
 - user-service uses hardcoded demo users; not for production
 
 ## Repositories
@@ -61,16 +62,10 @@ Orders are saved as `PENDING` and finish asynchronously. Each service owns one l
 
 | Step | Service | Event in, event out |
 |---|---|---|
-| Reserve stock | `product-service` | `order-created` in |
-| Pay | `payment-service` | `order-created` in, `payment-completed` or `payment-failed` out |
+| Reserve stock | `product-service` | `order-created` in, `stock-reserved` out |
+| Pay | `payment-service` | `stock-reserved` in, `payment-completed` or `payment-failed` out |
 | Finish the order | `order-service` | `payment-completed` sets `PAID`, `payment-failed` sets `PAYMENT_FAILED` |
-| Undo (compensation) | `product-service` | `payment-failed` in, stock is added back |
+| Undo (compensation) | `product-service` | `payment-failed` in, stock is added back; duplicate events are ignored |
 | Report | `notification-service` | `payment-completed` or `payment-failed` in |
 
 The order status update only applies to `PENDING` orders, so a repeated event changes nothing. The payment rule is a `PaymentStrategy`: any amount up to 100,000 is approved, so one laptop (55,000) is paid and two laptops (110,000) fail, which is easy to demonstrate.
-
-## Known limitations
-
-- Payment is simulated.
-- Stock reduction and payment run in parallel, so a failed payment could be compensated before stock is reserved. A `stock-reserved` event would remove this race.
-- The stock restore is not idempotent.
